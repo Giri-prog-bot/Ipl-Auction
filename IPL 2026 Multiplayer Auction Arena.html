@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPL 2026 Multiplayer Auction Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top center, #132042 0%, #070b14 65%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .glass-bright {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+    }
+    .gavel-pulse {
+      animation: gavelPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes gavelPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <div id="app" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <i data-lucide="gavel" class="w-5 h-5 text-slate-950"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            IPL 2026 Auction Arena
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">210 Players</span>
+          </h1>
+          <p class="text-xs text-slate-400">Multiplayer Room Code • AI Bot Franchises • Official IPL Increments</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div id="headerRoomBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs">
+          <span class="text-slate-400">Room:</span>
+          <span id="headerRoomCode" class="font-mono font-bold text-amber-300 tracking-wider"></span>
+          <button id="copyRoomBtn" type="button" class="text-slate-300 hover:text-white transition" title="Copy Room Code">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="shareLinkBtn" type="button" class="text-sky-300 hover:text-sky-200 transition text-[11px] font-semibold pl-1 border-l border-slate-700" title="Copy Invite Link">
+            Share Link
+          </button>
+        </div>
+        <div id="connStatusBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="connStatusText">Connected</span>
+        </div>
+        <button id="soundToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="soundToggleLabel">Sound On</span>
+        </button>
+        <button id="rulesModalBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="info" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Rules</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: HOME / ENTRY -->
+    <section id="homeView" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Host Card -->
+        <div class="lg:col-span-6 glass rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <i data-lucide="crown" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-white">Host an Auction Room</h2>
+                <p class="text-xs text-slate-400">Create a room code for your brother & friends</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Your Name</label>
+              <input id="hostNameInput" type="text" maxlength="20" value="Host" placeholder="e.g. Arjun"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Human Players</label>
+              <select id="humanSlotsSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="2" selected>2 Players (You + Brother)</option>
+                <option value="3">3 Players</option>
+                <option value="4">4 Players</option>
+                <option value="5">5 Players</option>
+                <option value="6">6 Players</option>
+                <option value="8">8 Players</option>
+                <option value="10">10 Players (Full League)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Purse Per Team</label>
+              <select id="purseSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="100" selected>₹100 Crore (Short Auction)</option>
+                <option value="80">₹80 Crore</option>
+                <option value="120">₹120 Crore</option>
+                <option value="125">₹125 Crore (2026 Purse)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Squad Size</label>
+              <select id="squadSizeSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="11-15" selected>11 – 15 Players (Short)</option>
+                <option value="15-18">15 – 18 Players (Medium)</option>
+                <option value="18-25">18 – 25 Players (Full IPL)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Bidding Increments</label>
+              <select id="incrementModeSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="official" selected>Official IPL (₹5L / ₹10L / ₹20L / ₹25L)</option>
+                <option value="fast">Fast Mode (₹0.5Cr, then +₹1Cr above ₹5Cr)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">IPL 2026 Player Pool</label>
+              <select id="poolSizeSelect" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="full" selected>Full IPL 2026 Pool (210 Players)</option>
+                <option value="stars">Star & Key Players Only (110 Players)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-1 flex flex-wrap gap-2.5">
+            <button id="createRoomBtn" type="button"
+              class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition">
+              <i data-lucide="radio" class="w-4 h-4"></i>
+              Host Online Room
+            </button>
+            <button id="createLocalBtn" type="button"
+              class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition"
+              title="Play on one device or test with AI bots">
+              <i data-lucide="smartphone" class="w-4 h-4 text-sky-400"></i>
+              Pass & Play / Local
+            </button>
+          </div>
+        </div>
+
+        <!-- Join Card -->
+        <div class="lg:col-span-6 glass rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                <i data-lucide="log-in" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-white">Join with Room Code</h2>
+                <p class="text-xs text-slate-400">Enter the 6-character code shared by the Host</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Your Name</label>
+                <input id="joinNameInput" type="text" maxlength="20" value="Brother" placeholder="e.g. Karthik"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1">Room Code</label>
+                <input id="joinCodeInput" type="text" maxlength="8" placeholder="e.g. A7K92P"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm font-mono uppercase tracking-widest text-amber-300 focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs text-slate-300 space-y-1.5">
+              <p class="font-semibold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                How Multiplayer Works
+              </p>
+              <p class="text-slate-400 leading-relaxed">
+                1. Host creates a room and shares the 6-character code.<br />
+                2. Brother / friends open this page on their phone or laptop and enter the code.<br />
+                3. Each player picks an IPL 2026 team, then toggle <strong class="text-white">AI Bot ON/OFF</strong> for any remaining teams!
+              </p>
+            </div>
+          </div>
+
+          <button id="joinRoomBtn" type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition">
+            <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+            Join Auction Room
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LOBBY (TEAM SELECTION + AI BOT SETUP) -->
+    <section id="lobbyView" class="hidden space-y-5">
+      <div class="glass-bright rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-lg font-extrabold text-white">Auction Lobby</h2>
+            <span id="lobbyModeTag" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">Online Room</span>
+          </div>
+          <p id="lobbySummaryText" class="text-xs text-slate-300"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="hostLobbyActions" class="flex flex-wrap items-center gap-2">
+            <button id="fillAiBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+              All Remaining → AI
+            </button>
+            <button id="clearAiBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+              Clear All AI
+            </button>
+            <select id="timerSelect" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none">
+              <option value="12" selected>Timer: 12s</option>
+              <option value="8">Timer: 8s (Fast)</option>
+              <option value="15">Timer: 15s</option>
+              <option value="20">Timer: 20s</option>
+              <option value="0">Manual (No Timer)</option>
+            </select>
+            <button id="startAuctionBtn" type="button" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              Start Auction
+            </button>
+          </div>
+          <button id="leaveLobbyBtn" type="button" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+            Leave
+          </button>
+        </div>
+      </div>
+
+      <!-- Connected Players Strip -->
+      <div class="glass rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Connected Humans:</span>
+          <div id="connectedPlayersList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="text-xs text-slate-400">
+          Active Franchises: <span id="activeTeamsCount" class="font-bold text-amber-300">0</span> / 10
+        </div>
+      </div>
+
+      <!-- 10 IPL Franchises Grid -->
+      <div id="lobbyTeamsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+    </section>
+
+    <!-- VIEW 3: LIVE AUCTION ARENA -->
+    <section id="auctionView" class="hidden space-y-4">
+      <!-- Set Progress & Quick Actions Bar -->
+      <div class="glass rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span id="setCategoryBadge" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase tracking-wide"></span>
+          <span id="playerProgressText" class="text-xs text-slate-300 font-medium"></span>
+          <span id="setProgressText" class="text-xs text-slate-400"></span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="viewPoolBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="users" class="w-3.5 h-3.5 text-sky-400"></i>
+            Upcoming Pool
+          </button>
+          <button id="viewSquadsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="shield" class="w-3.5 h-3.5 text-emerald-400"></i>
+            All Squads
+          </button>
+          <button id="passListBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-200 flex items-center gap-1.5 transition" title="Skip remaining players in this category">
+            <i data-lucide="fast-forward" class="w-3.5 h-3.5"></i>
+            <span id="passListBtnLabel">Pass Remaining List</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Main Auction Stage (Left 8 cols) -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="stageCard" class="glass-bright rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+            <!-- Timer Bar -->
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-4">
+              <div id="timerBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <!-- Player Identity -->
+              <div class="space-y-2 flex-1 min-w-[230px]">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="playerRoleBadge" class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30"></span>
+                  <span id="playerNatBadge" class="px-2.5 py-0.5 rounded-md text-xs font-bold"></span>
+                  <span id="playerOriginTeamBadge" class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700"></span>
+                </div>
+                <h2 id="playerNameEl" class="text-2xl sm:text-3xl font-black tracking-tight text-white"></h2>
+                <p id="playerMetaEl" class="text-xs sm:text-sm text-slate-400"></p>
+              </div>
+
+              <!-- Timer & Hammer Status -->
+              <div class="flex flex-col items-end gap-1">
+                <div id="timerCircle" class="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-center min-w-[78px]">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Timer</div>
+                  <div id="timerValue" class="text-xl font-black font-mono text-amber-300">12s</div>
+                </div>
+                <span id="auctionStatusPill" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">LIVE BIDDING</span>
+              </div>
+            </div>
+
+            <!-- Current Bid Box -->
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Base Price</div>
+                <div id="basePriceEl" class="text-lg font-extrabold text-slate-200 mt-0.5">₹2.00 Cr</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                <div class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Current Bid</div>
+                <div id="currentBidEl" class="text-2xl font-black text-amber-300 mt-0.5">₹2.00 Cr</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Highest Bidder</div>
+                <div id="highestBidderEl" class="text-base font-extrabold text-white mt-1 flex items-center gap-2">No Bids Yet</div>
+              </div>
+            </div>
+
+            <!-- Passed Teams Indicator -->
+            <div class="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="text-slate-400 font-medium mr-1">Passed:</span>
+              <div id="passedTeamsList" class="flex flex-wrap gap-1"></div>
+            </div>
+
+            <!-- Bidding Controls -->
+            <div class="mt-5 pt-4 border-t border-slate-800/80 space-y-3">
+              <!-- Active team selector in Local Pass & Play mode -->
+              <div id="localBidderBar" class="hidden flex-wrap items-center gap-2 pb-2">
+                <span class="text-xs font-semibold text-slate-400">Bidding As:</span>
+                <div id="localTeamButtons" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button id="bidBtn" type="button"
+                  class="flex-1 min-w-[170px] py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition">
+                  <i data-lucide="hand" class="w-4 h-4"></i>
+                  <span id="bidBtnLabel">Bid ₹2.00 Cr</span>
+                </button>
+                <button id="jumpBidBtn" type="button"
+                  class="py-3 px-4 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed border border-indigo-400/40 text-indigo-200 font-bold text-sm flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="zap" class="w-4 h-4 text-amber-300"></i>
+                  <span id="jumpBidLabel">+₹1 Cr</span>
+                </button>
+                <button id="passPlayerBtn" type="button"
+                  class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="skip-forward" class="w-4 h-4 text-slate-400"></i>
+                  Pass Player
+                </button>
+              </div>
+
+              <!-- Host Controls -->
+              <div id="hostAuctionControls" class="hidden flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button id="pauseBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold flex items-center gap-1">
+                    <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+                    <span id="pauseBtnLabel">Pause</span>
+                  </button>
+                  <button id="hammerNowBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold flex items-center gap-1">
+                    <i data-lucide="gavel" class="w-3.5 h-3.5"></i>
+                    Hammer Now
+                  </button>
+                </div>
+                <span id="incrementHintText" class="text-slate-400"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Auction Feed -->
+          <div class="glass rounded-2xl p-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-3.5 h-3.5 text-amber-400"></i>
+              Auction Floor Feed
+            </h3>
+            <div id="auctionFeed" class="space-y-1.5 max-h-40 overflow-y-auto scrollbar-thin text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Team Standings Sidebar (Right 4 cols) -->
+        <div class="lg:col-span-4 space-y-3">
+          <div class="glass rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+                Franchise Purses & Squads
+              </h3>
+              <span id="squadTargetBadge" class="text-[11px] text-slate-400">11–15 players</span>
+            </div>
+            <div id="teamsSidebar" class="space-y-2 max-h-[540px] overflow-y-auto scrollbar-thin pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: AUCTION COMPLETE SUMMARY -->
+    <section id="summaryView" class="hidden space-y-5">
+      <div class="glass-bright rounded-2xl p-6 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300">
+          <i data-lucide="award" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-2xl font-black text-white">IPL 2026 Auction Complete!</h2>
+        <p id="summarySubtitle" class="text-sm text-slate-300"></p>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button id="acceleratedRoundBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+            Run Accelerated Unsold Round
+          </button>
+          <button id="exportSummaryBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold text-sm flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4 text-sky-400"></i>
+            Download Squads JSON
+          </button>
+          <button id="newAuctionBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+            New Auction
+          </button>
+        </div>
+      </div>
+
+      <div id="summarySquadsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </div>
+
+  <!-- MODAL: ALL SQUADS / UPCOMING POOL / RULES -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="glass-bright rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-white"></h3>
+        <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto scrollbar-thin text-sm space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. IPL 2026 FRANCHISES & GROUNDED 210-PLAYER DATABASE (21 per team)
+    // =========================================================================
+    const FRANCHISES = [
+      { id: 'CSK', name: 'Chennai Super Kings', color: '#facc15', text: '#0f172a', badge: 'bg-yellow-400 text-slate-950' },
+      { id: 'MI',  name: 'Mumbai Indians', color: '#3b82f6', text: '#ffffff', badge: 'bg-blue-500 text-white' },
+      { id: 'RCB', name: 'Royal Challengers Bengaluru', color: '#ef4444', text: '#ffffff', badge: 'bg-red-500 text-white' },
+      { id: 'KKR', name: 'Kolkata Knight Riders', color: '#a855f7', text: '#ffffff', badge: 'bg-purple-600 text-white' },
+      { id: 'SRH', name: 'Sunrisers Hyderabad', color: '#f97316', text: '#0f172a', badge: 'bg-orange-500 text-slate-950' },
+      { id: 'DC',  name: 'Delhi Capitals', color: '#0ea5e9', text: '#ffffff', badge: 'bg-sky-500 text-white' },
+      { id: 'LSG', name: 'Lucknow Super Giants', color: '#06b6d4', text: '#0f172a', badge: 'bg-cyan-400 text-slate-950' },
+      { id: 'RR',  name: 'Rajasthan Royals', color: '#ec4899', text: '#ffffff', badge: 'bg-pink-500 text-white' },
+      { id: 'GT',  name: 'Gujarat Titans', color: '#6366f1', text: '#ffffff', badge: 'bg-indigo-600 text-white' },
+      { id: 'PBKS',name: 'Punjab Kings', color: '#e11d48', text: '#ffffff', badge: 'bg-rose-600 text-white' }
+    ];
+
+    // Format: [Name, OriginTeam, Role(BAT/BOWL/AR/WK), Overseas(0/1), BasePriceCr, Rating(70-98), SetName]
+    const RAW_IPL_2026_PLAYERS = [
+      // SET 1: MARQUEE STARS (20 players)
+      ['Virat Kohli', 'RCB', 'BAT', 0, 2.00, 98, 'Marquee Stars'],
+      ['Jasprit Bumrah', 'MI', 'BOWL', 0, 2.00, 98, 'Marquee Stars'],
+      ['Rohit Sharma', 'MI', 'BAT', 0, 2.00, 95, 'Marquee Stars'],
+      ['MS Dhoni', 'CSK', 'WK', 0, 2.00, 93, 'Marquee Stars'],
+      ['Hardik Pandya', 'MI', 'AR', 0, 2.00, 95, 'Marquee Stars'],
+      ['Suryakumar Yadav', 'MI', 'BAT', 0, 2.00, 96, 'Marquee Stars'],
+      ['Pat Cummins', 'SRH', 'BOWL', 1, 2.00, 94, 'Marquee Stars'],
+      ['Shubman Gill', 'GT', 'BAT', 0, 2.00, 95, 'Marquee Stars'],
+      ['Rishabh Pant', 'LSG', 'WK', 0, 2.00, 95, 'Marquee Stars'],
+      ['Shreyas Iyer', 'PBKS', 'BAT', 0, 2.00, 94, 'Marquee Stars'],
+      ['Ruturaj Gaikwad', 'CSK', 'BAT', 0, 2.00, 93, 'Marquee Stars'],
+      ['Sanju Samson', 'CSK', 'WK', 0, 2.00, 93, 'Marquee Stars'],
+      ['KL Rahul', 'DC', 'WK', 0, 2.00, 93, 'Marquee Stars'],
+      ['Rashid Khan', 'GT', 'BOWL', 1, 2.00, 96, 'Marquee Stars'],
+      ['Sunil Narine', 'KKR', 'AR', 1, 2.00, 95, 'Marquee Stars'],
+      ['Jos Buttler', 'GT', 'WK', 1, 2.00, 95, 'Marquee Stars'],
+      ['Travis Head', 'SRH', 'BAT', 1, 2.00, 94, 'Marquee Stars'],
+      ['Yashasvi Jaiswal', 'RR', 'BAT', 0, 2.00, 94, 'Marquee Stars'],
+      ['Ravindra Jadeja', 'RR', 'AR', 0, 2.00, 93, 'Marquee Stars'],
+      ['Axar Patel', 'DC', 'AR', 0, 2.00, 92, 'Marquee Stars'],
+
+      // SET 2: CAPPED & STAR BATTERS (36 players)
+      ['Rajat Patidar', 'RCB', 'BAT', 0, 1.50, 89, 'Batters'],
+      ['Rinku Singh', 'KKR', 'BAT', 0, 1.50, 91, 'Batters'],
+      ['Tilak Varma', 'MI', 'BAT', 0, 1.50, 91, 'Batters'],
+      ['Sai Sudharsan', 'GT', 'BAT', 0, 1.50, 90, 'Batters'],
+      ['Abhishek Sharma', 'SRH', 'AR', 0, 1.50, 91, 'Batters'],
+      ['David Miller', 'DC', 'BAT', 1, 1.50, 89, 'Batters'],
+      ['Shimron Hetmyer', 'RR', 'BAT', 1, 1.50, 88, 'Batters'],
+      ['Ajinkya Rahane', 'KKR', 'BAT', 0, 1.50, 84, 'Batters'],
+      ['Devdutt Padikkal', 'RCB', 'BAT', 0, 1.00, 83, 'Batters'],
+      ['Dewald Brevis', 'CSK', 'BAT', 1, 1.00, 85, 'Batters'],
+      ['Sarfaraz Khan', 'CSK', 'BAT', 0, 1.00, 82, 'Batters'],
+      ['Sherfane Rutherford', 'MI', 'BAT', 1, 1.50, 84, 'Batters'],
+      ['Rovman Powell', 'KKR', 'BAT', 1, 1.50, 85, 'Batters'],
+      ['Rahul Tripathi', 'KKR', 'BAT', 0, 1.00, 83, 'Batters'],
+      ['Manish Pandey', 'KKR', 'BAT', 0, 0.75, 80, 'Batters'],
+      ['Angkrish Raghuvanshi', 'KKR', 'BAT', 0, 0.50, 82, 'Batters'],
+      ['Prithvi Shaw', 'DC', 'BAT', 0, 0.75, 82, 'Batters'],
+      ['Karun Nair', 'DC', 'BAT', 0, 0.75, 81, 'Batters'],
+      ['Pathum Nissanka', 'DC', 'BAT', 1, 1.00, 85, 'Batters'],
+      ['Aiden Markram', 'LSG', 'BAT', 1, 1.50, 88, 'Batters'],
+      ['Matthew Breetzke', 'LSG', 'BAT', 1, 0.75, 81, 'Batters'],
+      ['Himmat Singh', 'LSG', 'BAT', 0, 0.30, 76, 'Batters'],
+      ['Riyan Parag', 'RR', 'BAT', 0, 1.50, 88, 'Batters'],
+      ['Vaibhav Suryavanshi', 'RR', 'BAT', 0, 0.50, 84, 'Batters'],
+      ['Shubham Dubey', 'RR', 'BAT', 0, 0.30, 77, 'Batters'],
+      ['Glenn Phillips', 'GT', 'BAT', 1, 1.50, 87, 'Batters'],
+      ['Shahrukh Khan', 'GT', 'BAT', 0, 1.00, 83, 'Batters'],
+      ['Shashank Singh', 'PBKS', 'BAT', 0, 1.00, 86, 'Batters'],
+      ['Nehal Wadhera', 'PBKS', 'BAT', 0, 0.75, 83, 'Batters'],
+      ['Cameron Green', 'KKR', 'BAT', 1, 2.00, 92, 'Batters'],
+      ['Aniket Verma', 'SRH', 'BAT', 0, 0.30, 79, 'Batters'],
+      ['Smaran Ravichandran', 'SRH', 'BAT', 0, 0.30, 76, 'Batters'],
+      ['Ayush Mhatre', 'CSK', 'BAT', 0, 0.30, 80, 'Batters'],
+      ['Danish Malewar', 'MI', 'BAT', 0, 0.30, 75, 'Batters'],
+      ['Tim David', 'RCB', 'AR', 1, 1.50, 88, 'Batters'],
+      ['Priyansh Arya', 'PBKS', 'AR', 0, 0.50, 83, 'Batters'],
+
+      // SET 3: WICKETKEEPERS (26 players)
+      ['Nicholas Pooran', 'LSG', 'WK', 1, 2.00, 94, 'Wicketkeepers'],
+      ['Heinrich Klaasen', 'SRH', 'WK', 1, 2.00, 94, 'Wicketkeepers'],
+      ['Phil Salt', 'RCB', 'WK', 1, 2.00, 91, 'Wicketkeepers'],
+      ['Ishan Kishan', 'SRH', 'WK', 0, 2.00, 90, 'Wicketkeepers'],
+      ['Quinton de Kock', 'MI', 'WK', 1, 2.00, 89, 'Wicketkeepers'],
+      ['Dhruv Jurel', 'RR', 'WK', 0, 1.50, 87, 'Wicketkeepers'],
+      ['Jitesh Sharma', 'RCB', 'WK', 0, 1.00, 86, 'Wicketkeepers'],
+      ['Prabhsimran Singh', 'PBKS', 'WK', 0, 1.00, 86, 'Wicketkeepers'],
+      ['Tristan Stubbs', 'DC', 'WK', 1, 1.50, 89, 'Wicketkeepers'],
+      ['Abishek Porel', 'DC', 'WK', 0, 0.75, 83, 'Wicketkeepers'],
+      ['Ryan Rickelton', 'MI', 'WK', 1, 1.00, 86, 'Wicketkeepers'],
+      ['Josh Inglis', 'LSG', 'WK', 1, 1.50, 87, 'Wicketkeepers'],
+      ['Ben Duckett', 'DC', 'WK', 1, 1.50, 86, 'Wicketkeepers'],
+      ['Finn Allen', 'KKR', 'WK', 1, 1.50, 85, 'Wicketkeepers'],
+      ['Tim Seifert', 'KKR', 'WK', 1, 1.00, 83, 'Wicketkeepers'],
+      ['Tom Banton', 'GT', 'WK', 1, 1.00, 82, 'Wicketkeepers'],
+      ['Donovan Ferreira', 'RR', 'WK', 1, 0.75, 81, 'Wicketkeepers'],
+      ['Lhuan-dre Pretorius', 'RR', 'WK', 1, 0.50, 79, 'Wicketkeepers'],
+      ['Jordan Cox', 'RCB', 'WK', 1, 0.75, 80, 'Wicketkeepers'],
+      ['Robin Minz', 'MI', 'WK', 0, 0.30, 78, 'Wicketkeepers'],
+      ['Urvil Patel', 'CSK', 'WK', 0, 0.30, 79, 'Wicketkeepers'],
+      ['Kartik Sharma', 'CSK', 'WK', 0, 0.30, 76, 'Wicketkeepers'],
+      ['Kumar Kushagra', 'GT', 'WK', 0, 0.50, 78, 'Wicketkeepers'],
+      ['Anuj Rawat', 'GT', 'WK', 0, 0.30, 78, 'Wicketkeepers'],
+      ['Vishnu Vinod', 'PBKS', 'WK', 0, 0.30, 77, 'Wicketkeepers'],
+      ['Salil Arora', 'SRH', 'WK', 0, 0.30, 75, 'Wicketkeepers'],
+
+      // SET 4: ALL-ROUNDERS (42 players)
+      ['Shivam Dube', 'CSK', 'AR', 0, 1.50, 90, 'All-Rounders'],
+      ['Marcus Stoinis', 'PBKS', 'AR', 1, 2.00, 90, 'All-Rounders'],
+      ['Liam Livingstone', 'SRH', 'AR', 1, 2.00, 89, 'All-Rounders'],
+      ['Venkatesh Iyer', 'RCB', 'AR', 0, 1.50, 88, 'All-Rounders'],
+      ['Mitchell Marsh', 'LSG', 'AR', 1, 2.00, 90, 'All-Rounders'],
+      ['Sam Curran', 'RR', 'AR', 1, 2.00, 89, 'All-Rounders'],
+      ['Marco Jansen', 'PBKS', 'AR', 1, 1.50, 89, 'All-Rounders'],
+      ['Nitish Kumar Reddy', 'SRH', 'AR', 0, 1.50, 89, 'All-Rounders'],
+      ['Krunal Pandya', 'RCB', 'AR', 0, 1.50, 87, 'All-Rounders'],
+      ['Washington Sundar', 'GT', 'AR', 0, 1.50, 87, 'All-Rounders'],
+      ['Will Jacks', 'MI', 'AR', 1, 1.50, 88, 'All-Rounders'],
+      ['Mitchell Santner', 'MI', 'AR', 1, 1.50, 88, 'All-Rounders'],
+      ['Rachin Ravindra', 'KKR', 'AR', 1, 1.50, 88, 'All-Rounders'],
+      ['Wanindu Hasaranga', 'LSG', 'AR', 1, 2.00, 89, 'All-Rounders'],
+      ['Harshal Patel', 'SRH', 'AR', 0, 1.50, 87, 'All-Rounders'],
+      ['Shardul Thakur', 'MI', 'AR', 0, 1.50, 85, 'All-Rounders'],
+      ['Nitish Rana', 'DC', 'AR', 0, 1.50, 85, 'All-Rounders'],
+      ['Rahul Tewatia', 'GT', 'AR', 0, 1.00, 84, 'All-Rounders'],
+      ['Jason Holder', 'GT', 'AR', 1, 1.50, 85, 'All-Rounders'],
+      ['Romario Shepherd', 'RCB', 'AR', 1, 1.50, 85, 'All-Rounders'],
+      ['Jacob Bethell', 'RCB', 'AR', 1, 1.00, 84, 'All-Rounders'],
+      ['Azmatullah Omarzai', 'PBKS', 'AR', 1, 1.50, 86, 'All-Rounders'],
+      ['Ramandeep Singh', 'KKR', 'AR', 0, 1.00, 84, 'All-Rounders'],
+      ['Naman Dhir', 'MI', 'AR', 0, 0.75, 83, 'All-Rounders'],
+      ['Ayush Badoni', 'LSG', 'AR', 0, 0.75, 84, 'All-Rounders'],
+      ['Abdul Samad', 'LSG', 'AR', 0, 0.75, 82, 'All-Rounders'],
+      ['Shahbaz Ahmed', 'LSG', 'AR', 0, 0.75, 82, 'All-Rounders'],
+      ['Ashutosh Sharma', 'DC', 'AR', 0, 0.75, 84, 'All-Rounders'],
+      ['Sameer Rizvi', 'DC', 'AR', 0, 0.50, 81, 'All-Rounders'],
+      ['Vipraj Nigam', 'DC', 'AR', 0, 0.50, 81, 'All-Rounders'],
+      ['Harpreet Brar', 'PBKS', 'AR', 0, 0.75, 83, 'All-Rounders'],
+      ['Sai Kishore', 'GT', 'AR', 0, 1.00, 84, 'All-Rounders'],
+      ['Jamie Overton', 'CSK', 'AR', 1, 1.50, 83, 'All-Rounders'],
+      ['Matthew Short', 'CSK', 'AR', 1, 1.00, 83, 'All-Rounders'],
+      ['Kamindu Mendis', 'SRH', 'AR', 1, 1.00, 84, 'All-Rounders'],
+      ['Brydon Carse', 'SRH', 'AR', 1, 1.00, 83, 'All-Rounders'],
+      ['Corbin Bosch', 'MI', 'AR', 1, 0.75, 81, 'All-Rounders'],
+      ['Anukul Roy', 'KKR', 'AR', 0, 0.50, 79, 'All-Rounders'],
+      ['Anshul Kamboj', 'CSK', 'AR', 0, 0.50, 81, 'All-Rounders'],
+      ['Mitch Owen', 'PBKS', 'AR', 1, 0.75, 81, 'All-Rounders'],
+      ['Cooper Connolly', 'PBKS', 'AR', 1, 0.75, 80, 'All-Rounders'],
+      ['Ben Dwarshuis', 'PBKS', 'AR', 1, 0.75, 80, 'All-Rounders'],
+
+      // SET 5: FAST BOWLERS (48 players)
+      ['Mitchell Starc', 'DC', 'BOWL', 1, 2.00, 93, 'Fast Bowlers'],
+      ['Arshdeep Singh', 'PBKS', 'BOWL', 0, 2.00, 93, 'Fast Bowlers'],
+      ['Mohammed Siraj', 'GT', 'BOWL', 0, 2.00, 91, 'Fast Bowlers'],
+      ['Mohammad Shami', 'LSG', 'BOWL', 0, 2.00, 91, 'Fast Bowlers'],
+      ['Trent Boult', 'MI', 'BOWL', 1, 2.00, 92, 'Fast Bowlers'],
+      ['Jofra Archer', 'RR', 'BOWL', 1, 2.00, 92, 'Fast Bowlers'],
+      ['Josh Hazlewood', 'RCB', 'BOWL', 1, 2.00, 92, 'Fast Bowlers'],
+      ['Kagiso Rabada', 'GT', 'BOWL', 1, 2.00, 92, 'Fast Bowlers'],
+      ['Matheesha Pathirana', 'KKR', 'BOWL', 1, 2.00, 90, 'Fast Bowlers'],
+      ['Bhuvneshwar Kumar', 'RCB', 'BOWL', 0, 2.00, 88, 'Fast Bowlers'],
+      ['Deepak Chahar', 'MI', 'BOWL', 0, 1.50, 87, 'Fast Bowlers'],
+      ['Khaleel Ahmed', 'CSK', 'BOWL', 0, 1.50, 87, 'Fast Bowlers'],
+      ['Prasidh Krishna', 'GT', 'BOWL', 0, 1.50, 88, 'Fast Bowlers'],
+      ['Harshit Rana', 'KKR', 'BOWL', 0, 1.50, 88, 'Fast Bowlers'],
+      ['Mayank Yadav', 'LSG', 'BOWL', 0, 1.50, 87, 'Fast Bowlers'],
+      ['Avesh Khan', 'LSG', 'BOWL', 0, 1.50, 86, 'Fast Bowlers'],
+      ['T. Natarajan', 'DC', 'BOWL', 0, 1.50, 87, 'Fast Bowlers'],
+      ['Mukesh Kumar', 'DC', 'BOWL', 0, 1.00, 85, 'Fast Bowlers'],
+      ['Yash Dayal', 'RCB', 'BOWL', 0, 1.00, 85, 'Fast Bowlers'],
+      ['Sandeep Sharma', 'RR', 'BOWL', 0, 1.00, 86, 'Fast Bowlers'],
+      ['Tushar Deshpande', 'RR', 'BOWL', 0, 1.00, 84, 'Fast Bowlers'],
+      ['Lockie Ferguson', 'PBKS', 'BOWL', 1, 1.50, 87, 'Fast Bowlers'],
+      ['Anrich Nortje', 'LSG', 'BOWL', 1, 1.50, 87, 'Fast Bowlers'],
+      ['Mustafizur Rahman', 'KKR', 'BOWL', 1, 1.50, 87, 'Fast Bowlers'],
+      ['Nathan Ellis', 'CSK', 'BOWL', 1, 1.50, 86, 'Fast Bowlers'],
+      ['Matt Henry', 'CSK', 'BOWL', 1, 1.50, 86, 'Fast Bowlers'],
+      ['Nuwan Thushara', 'RCB', 'BOWL', 1, 1.00, 83, 'Fast Bowlers'],
+      ['Lungi Ngidi', 'DC', 'BOWL', 1, 1.00, 84, 'Fast Bowlers'],
+      ['Dushmantha Chameera', 'DC', 'BOWL', 1, 0.75, 82, 'Fast Bowlers'],
+      ['Kyle Jamieson', 'DC', 'BOWL', 1, 1.00, 83, 'Fast Bowlers'],
+      ['Nandre Burger', 'RR', 'BOWL', 1, 1.00, 83, 'Fast Bowlers'],
+      ['Kwena Maphaka', 'RR', 'BOWL', 1, 0.75, 81, 'Fast Bowlers'],
+      ['Adam Milne', 'RR', 'BOWL', 1, 1.00, 82, 'Fast Bowlers'],
+      ['Xavier Bartlett', 'PBKS', 'BOWL', 1, 0.75, 82, 'Fast Bowlers'],
+      ['Luke Wood', 'GT', 'BOWL', 1, 0.75, 80, 'Fast Bowlers'],
+      ['Mohsin Khan', 'LSG', 'BOWL', 0, 1.00, 83, 'Fast Bowlers'],
+      ['Jaydev Unadkat', 'SRH', 'BOWL', 0, 0.75, 81, 'Fast Bowlers'],
+      ['Eshan Malinga', 'SRH', 'BOWL', 1, 0.50, 81, 'Fast Bowlers'],
+      ['Vaibhav Arora', 'KKR', 'BOWL', 0, 0.75, 83, 'Fast Bowlers'],
+      ['Akash Deep', 'KKR', 'BOWL', 0, 1.00, 83, 'Fast Bowlers'],
+      ['Umran Malik', 'KKR', 'BOWL', 0, 0.75, 81, 'Fast Bowlers'],
+      ['Ishant Sharma', 'GT', 'BOWL', 0, 0.75, 80, 'Fast Bowlers'],
+      ['Mukesh Choudhary', 'CSK', 'BOWL', 0, 0.50, 79, 'Fast Bowlers'],
+      ['Shivam Mavi', 'SRH', 'BOWL', 0, 0.50, 79, 'Fast Bowlers'],
+      ['Rasikh Dar', 'RCB', 'BOWL', 0, 0.50, 81, 'Fast Bowlers'],
+      ['Vyshak Vijaykumar', 'PBKS', 'BOWL', 0, 0.50, 80, 'Fast Bowlers'],
+      ['Yash Thakur', 'PBKS', 'BOWL', 0, 0.50, 80, 'Fast Bowlers'],
+      ['Jacob Duffy', 'RCB', 'BOWL', 1, 0.75, 81, 'Fast Bowlers'],
+
+      // SET 6: SPINNERS (16 players)
+      ['Varun Chakravarthy', 'KKR', 'BOWL', 0, 2.00, 93, 'Spinners'],
+      ['Kuldeep Yadav', 'DC', 'BOWL', 0, 2.00, 93, 'Spinners'],
+      ['Yuzvendra Chahal', 'PBKS', 'BOWL', 0, 2.00, 91, 'Spinners'],
+      ['Noor Ahmad', 'CSK', 'BOWL', 1, 1.50, 90, 'Spinners'],
+      ['Ravi Bishnoi', 'RR', 'BOWL', 0, 1.50, 89, 'Spinners'],
+      ['Rahul Chahar', 'CSK', 'BOWL', 0, 1.00, 84, 'Spinners'],
+      ['Akeal Hosein', 'CSK', 'BOWL', 1, 1.00, 84, 'Spinners'],
+      ['Suyash Sharma', 'RCB', 'BOWL', 0, 0.50, 82, 'Spinners'],
+      ['Mayank Markande', 'MI', 'BOWL', 0, 0.50, 81, 'Spinners'],
+      ['M. Siddharth', 'LSG', 'BOWL', 0, 0.50, 79, 'Spinners'],
+      ['Digvesh Singh', 'LSG', 'BOWL', 0, 0.50, 83, 'Spinners'],
+      ['Zeeshan Ansari', 'SRH', 'BOWL', 0, 0.30, 79, 'Spinners'],
+      ['Manav Suthar', 'GT', 'BOWL', 0, 0.30, 78, 'Spinners'],
+      ['Vignesh Puthur', 'RR', 'BOWL', 0, 0.30, 80, 'Spinners'],
+      ['Vicky Ostwal', 'RCB', 'AR', 0, 0.30, 77, 'Spinners'],
+      ['Kartik Tyagi', 'KKR', 'BOWL', 0, 0.50, 79, 'Spinners'],
+
+      // SET 7: EMERGING & UNCAPPED STARS (22 players)
+      ['Ashwani Kumar', 'MI', 'BOWL', 0, 0.30, 80, 'Emerging Stars'],
+      ['Arjun Tendulkar', 'LSG', 'BOWL', 0, 0.30, 77, 'Emerging Stars'],
+      ['Musheer Khan', 'PBKS', 'AR', 0, 0.30, 78, 'Emerging Stars'],
+      ['Suryansh Shedge', 'PBKS', 'AR', 0, 0.30, 78, 'Emerging Stars'],
+      ['Raj Angad Bawa', 'MI', 'AR', 0, 0.30, 77, 'Emerging Stars'],
+      ['Raghu Sharma', 'MI', 'BOWL', 0, 0.30, 76, 'Emerging Stars'],
+      ['Zak Foulkes', 'CSK', 'AR', 1, 0.50, 79, 'Emerging Stars'],
+      ['Prashant Veer', 'CSK', 'AR', 0, 0.30, 76, 'Emerging Stars'],
+      ['Abhinandan Singh', 'RCB', 'BOWL', 0, 0.30, 76, 'Emerging Stars'],
+      ['Mangesh Yadav', 'RCB', 'BOWL', 0, 0.30, 75, 'Emerging Stars'],
+      ['Harsh Dubey', 'SRH', 'AR', 0, 0.30, 78, 'Emerging Stars'],
+      ['Jack Edwards', 'SRH', 'AR', 1, 0.50, 78, 'Emerging Stars'],
+      ['Sakib Hussain', 'SRH', 'BOWL', 0, 0.30, 76, 'Emerging Stars'],
+      ['Amit Kumar', 'SRH', 'BOWL', 0, 0.30, 75, 'Emerging Stars'],
+      ['Auqib Dar', 'DC', 'AR', 0, 0.30, 79, 'Emerging Stars'],
+      ['Arshin Kulkarni', 'LSG', 'AR', 0, 0.30, 77, 'Emerging Stars'],
+      ['Prince Yadav', 'LSG', 'BOWL', 0, 0.30, 77, 'Emerging Stars'],
+      ['Yudhvir Singh Charak', 'RR', 'AR', 0, 0.30, 77, 'Emerging Stars'],
+      ['Kuldeep Sen', 'RR', 'BOWL', 0, 0.50, 79, 'Emerging Stars'],
+      ['Sushant Mishra', 'RR', 'BOWL', 0, 0.30, 76, 'Emerging Stars'],
+      ['Mohd. Arshad Khan', 'GT', 'AR', 0, 0.30, 78, 'Emerging Stars'],
+      ['Nishant Sindhu', 'GT', 'AR', 0, 0.30, 77, 'Emerging Stars']
+    ];
+
+    function buildPlayerPool(mode) {
+      const all = RAW_IPL_2026_PLAYERS.map((p, idx) => ({
+        id: 'P' + (idx + 1),
+        name: p[0],
+        originTeam: p[1],
+        role: p[2],
+        overseas: p[3] === 1,
+        basePrice: p[4],
+        rating: p[5],
+        set: p[6],
+        status: 'pending',
+        soldTo: null,
+        soldPrice: 0
+      }));
+      if (mode === 'stars') {
+        return all.filter(p => p.set === 'Marquee Stars' || p.rating >= 85);
+      }
+      return all;
+    }
+
+    // =========================================================================
+    // 2. AUDIO SYNTHESIS (Web Audio API - zero external files)
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      ensureCtx() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      playBid() {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.15);
+      },
+      playGavel() {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        [0, 0.14].forEach(offset => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, ctx.currentTime + offset);
+          osc.frequency.exponentialRampToValueAtTime(65, ctx.currentTime + offset + 0.12);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.14);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset);
+          osc.stop(ctx.currentTime + offset + 0.15);
+        });
+      },
+      playTick() {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(440, ctx.currentTime);
+        gain.gain.setValueAtTime(0.03, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.045);
+      }
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE & NETWORKING (PeerJS + BroadcastChannel + Local)
+    // =========================================================================
+    const state = {
+      mode: 'home', // 'home' | 'lobby' | 'auction' | 'summary'
+      isHost: true,
+      networkMode: 'online', // 'online' | 'local'
+      roomCode: '',
+      myPeerId: 'local-host',
+      myName: 'Host',
+      myTeamId: null,
+      activeLocalTeamId: null,
+      settings: {
+        humanSlots: 2,
+        purse: 100,
+        minSquad: 11,
+        maxSquad: 15,
+        maxOverseas: 5,
+        incrementMode: 'official',
+        poolMode: 'full',
+        timerSeconds: 12
+      },
+      teams: {},
+      connectedPeers: {},
+      pool: [],
+      currentIndex: 0,
+      currentBid: 0,
+      highestBidderId: null,
+      passedTeams: [],
+      passListVotes: [],
+      timeLeft: 12,
+      paused: false,
+      feed: [],
+      unsoldList: [],
+      acceleratedDone: false
+    };
+
+    let peerInstance = null;
+    let hostConn = null;
+    const clientConns = {};
+    let bcChannel = null;
+    let timerInterval = null;
+    let aiTimeout = null;
+
+    function initTeamsState() {
+      state.teams = {};
+      FRANCHISES.forEach(f => {
+        state.teams[f.id] = {
+          id: f.id,
+          name: f.name,
+          color: f.color,
+          badge: f.badge,
+          ownerType: 'none',
+          peerId: null,
+          ownerName: '',
+          purse: state.settings.purse,
+          players: []
+        };
+      });
+    }
+
+    function fmtCr(val) {
+      const num = Number(val || 0);
+      return '₹' + num.toFixed(2) + ' Cr';
+    }
+
+    function getNextIncrement(currentBid, hasBids) {
+      if (!hasBids) return 0;
+      if (state.settings.incrementMode === 'fast') {
+        return currentBid >= 5 ? 1.00 : 0.50;
+      }
+      if (currentBid < 1.00) return 0.05;
+      if (currentBid < 2.00) return 0.10;
+      if (currentBid < 5.00) return 0.20;
+      return 0.25;
+    }
+
+    function getNextBidAmount() {
+      const player = state.pool[state.currentIndex];
+      if (!player) return 0;
+      if (!state.highestBidderId) return Number(player.basePrice.toFixed(2));
+      const inc = getNextIncrement(state.currentBid, true);
+      return Number((state.currentBid + inc).toFixed(2));
+    }
+
+    function getMaxAllowedBid(teamId) {
+      const t = state.teams[teamId];
+      if (!t) return 0;
+      const slotsNeededAfterThis = Math.max(0, state.settings.minSquad - (t.players.length + 1));
+      const reserve = slotsNeededAfterThis * 0.30;
+      return Number(Math.max(0, t.purse - reserve).toFixed(2));
+    }
+
+    function canTeamBid(teamId, amount) {
+      const t = state.teams[teamId];
+      const player = state.pool[state.currentIndex];
+      if (!t || !player) return { ok: false, reason: 'Invalid state' };
+      if (t.ownerType === 'none') return { ok: false, reason: 'Team not active' };
+      if (state.highestBidderId === teamId) return { ok: false, reason: 'Already highest bidder' };
+      if (state.passedTeams.includes(teamId)) return { ok: false, reason: 'You passed this player' };
+      if (t.players.length >= state.settings.maxSquad) return { ok: false, reason: 'Squad full (' + state.settings.maxSquad + ')' };
+      const overseasCount = t.players.filter(p => p.overseas).length;
+      if (player.overseas && overseasCount >= state.settings.maxOverseas) {
+        return { ok: false, reason: 'Overseas limit (' + state.settings.maxOverseas + ') reached' };
+      }
+      const maxAllowed = getMaxAllowedBid(teamId);
+      if (amount > maxAllowed) {
+        return { ok: false, reason: 'Purse reserve needed for ' + state.settings.minSquad + '-player squad (max ' + fmtCr(maxAllowed) + ')' };
+      }
+      return { ok: true };
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-800 border-slate-600 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+      };
+      el.className = `px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-xl transition-all ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function addFeed(msg, tone = 'normal') {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.feed.unshift({ ts, msg, tone });
+      if (state.feed.length > 40) state.feed.pop();
+    }
+
+    // =========================================================================
+    // 4. NETWORK SYNC (Host Broadcasts State, Clients Send Actions)
+    // =========================================================================
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function getSerializableState() {
+      return {
+        mode: state.mode,
+        settings: state.settings,
+        teams: state.teams,
+        connectedPeers: state.connectedPeers,
+        pool: state.pool,
+        currentIndex: state.currentIndex,
+        currentBid: state.currentBid,
+        highestBidderId: state.highestBidderId,
+        passedTeams: state.passedTeams,
+        passListVotes: state.passListVotes,
+        timeLeft: state.timeLeft,
+        paused: state.paused,
+        feed: state.feed,
+        unsoldList: state.unsoldList,
+        acceleratedDone: state.acceleratedDone
+      };
+    }
+
+    function applyRemoteState(payload) {
+      state.mode = payload.mode;
+      state.settings = payload.settings;
+      state.teams = payload.teams;
+      state.connectedPeers = payload.connectedPeers;
+      state.pool = payload.pool;
+      state.currentIndex = payload.currentIndex;
+      state.currentBid = payload.currentBid;
+      state.highestBidderId = payload.highestBidderId;
+      state.passedTeams = payload.passedTeams;
+      state.passListVotes = payload.passListVotes;
+      state.timeLeft = payload.timeLeft;
+      state.paused = payload.paused;
+      state.feed = payload.feed;
+      state.unsoldList = payload.unsoldList;
+      state.acceleratedDone = payload.acceleratedDone;
+
+      let foundTeam = null;
+      Object.values(state.teams).forEach(t => {
+        if (t.ownerType === 'human' && t.peerId === state.myPeerId) foundTeam = t.id;
+      });
+      state.myTeamId = foundTeam;
+      renderAll();
+    }
+
+    function broadcastState() {
+      if (!state.isHost) return;
+      const msg = { type: 'STATE_SYNC', payload: getSerializableState() };
+      Object.values(clientConns).forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(msg); } catch (e) {}
+        }
+      });
+      if (bcChannel) {
+        try { bcChannel.postMessage(msg); } catch (e) {}
+      }
+    }
+
+    function sendActionToHost(action) {
+      if (state.isHost) {
+        handleHostAction(action, state.myPeerId);
+        return;
+      }
+      const msg = { type: 'CLIENT_ACTION', peerId: state.myPeerId, action };
+      if (hostConn && hostConn.open) {
+        try { hostConn.send(msg); } catch (e) {}
+      }
+      if (bcChannel) {
+        try { bcChannel.postMessage(msg); } catch (e) {}
+      }
+    }
+
+    function setupBroadcastChannel(code) {
+      if (bcChannel) {
+        try { bcChannel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        bcChannel = new BroadcastChannel('ipl26_' + code);
+        bcChannel.onmessage = (ev) => {
+          const data = ev.data;
+          if (!data) return;
+          if (state.isHost && data.type === 'CLIENT_ACTION') {
+            handleHostAction(data.action, data.peerId);
+          } else if (!state.isHost && data.type === 'STATE_SYNC') {
+            applyRemoteState(data.payload);
+          }
+        };
+      }
+    }
+
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
+        ]
+      }
+    };
+    let keepAliveTimer = null;
+
+    function startKeepAlive() {
+      clearInterval(keepAliveTimer);
+      keepAliveTimer = setInterval(() => {
+        if (peerInstance && peerInstance.disconnected && !peerInstance.destroyed) {
+          try { peerInstance.reconnect(); } catch (e) {}
+        }
+        if (state.isHost) {
+          Object.values(clientConns).forEach(c => {
+            if (c && c.open) { try { c.send({ type: 'PING' }); } catch (e) {} }
+          });
+        } else if (hostConn && hostConn.open) {
+          try { hostConn.send({ type: 'PING' }); } catch (e) {}
+        }
+      }, 5000);
+    }
+
+    function startHostingOnline() {
+      const name = document.getElementById('hostNameInput').value.trim() || 'Host';
+      const code = generateRoomCode();
+      state.isHost = true;
+      state.networkMode = 'online';
+      state.roomCode = code;
+      state.myName = name;
+      state.myPeerId = 'host-' + code;
+      readLobbySettingsFromHome();
+      initTeamsState();
+      state.connectedPeers = { [state.myPeerId]: { name, teamId: null } };
+      state.mode = 'lobby';
+
+      setupBroadcastChannel(code);
+      updateConnBadge('Registering Room...', true);
+
+      if (typeof Peer !== 'undefined') {
+        try {
+          if (peerInstance) peerInstance.destroy();
+          peerInstance = new Peer('ipl26-' + code, PEER_CONFIG);
+          peerInstance.on('open', () => {
+            updateConnBadge('Online Ready (' + code + ')', true);
+            showToast('Room ' + code + ' is live! Keep this tab open for your brother to join.', 'success');
+            startKeepAlive();
+          });
+          peerInstance.on('disconnected', () => {
+            updateConnBadge('Reconnecting...', true);
+            try { peerInstance.reconnect(); } catch (e) {}
+          });
+          peerInstance.on('connection', (conn) => {
+            conn.on('open', () => {
+              clientConns[conn.peer] = conn;
+              conn.send({ type: 'STATE_SYNC', payload: getSerializableState() });
+            });
+            conn.on('data', (data) => {
+              if (!data || data.type === 'PING') return;
+              if (data.type === 'CLIENT_ACTION') {
+                handleHostAction(data.action, data.peerId || conn.peer);
+              }
+            });
+            conn.on('close', () => {
+              delete clientConns[conn.peer];
+            });
+          });
+          peerInstance.on('error', (err) => {
+            if (err && err.type === 'unavailable-id') {
+              showToast('Room ID collision — generating a new code...', 'warn');
+              startHostingOnline();
+              return;
+            }
+            updateConnBadge('Local / Same-Browser Ready', true);
+            showToast('Network error (' + (err?.type || 'unknown') + '). Keep tab open or try Share Link.', 'warn');
+          });
+        } catch (e) {
+          updateConnBadge('Same-Browser Ready', true);
+        }
+      }
+      renderAll();
+    }
+
+    function startHostingLocal() {
+      const name = document.getElementById('hostNameInput').value.trim() || 'Player 1';
+      state.isHost = true;
+      state.networkMode = 'local';
+      state.roomCode = 'LOCAL';
+      state.myName = name;
+      state.myPeerId = 'local-host';
+      readLobbySettingsFromHome();
+      initTeamsState();
+      state.connectedPeers = { [state.myPeerId]: { name, teamId: null } };
+      state.mode = 'lobby';
+      updateConnBadge('Pass & Play Mode', true);
+      renderAll();
+    }
+
+    function joinOnlineRoom() {
+      const name = document.getElementById('joinNameInput').value.trim() || 'Player';
+      let code = document.getElementById('joinCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      code = code.replace(/^IPL26-/, '');
+      if (code.length < 4) {
+        showToast('Please enter the 6-character Room Code.', 'error');
+        return;
+      }
+      state.isHost = false;
+      state.networkMode = 'online';
+      state.roomCode = code;
+      state.myName = name;
+      state.myPeerId = 'peer-' + Math.random().toString(36).slice(2, 8);
+      setupBroadcastChannel(code);
+      updateConnBadge('Connecting to ' + code + '...', true);
+
+      if (bcChannel) {
+        bcChannel.postMessage({
+          type: 'CLIENT_ACTION',
+          peerId: state.myPeerId,
+          action: { type: 'HELLO', name }
+        });
+      }
+
+      if (typeof Peer === 'undefined') {
+        showToast('PeerJS failed to load. Check your internet connection.', 'error');
+        return;
+      }
+
+      let joined = false;
+      try {
+        if (peerInstance) peerInstance.destroy();
+        peerInstance = new Peer(PEER_CONFIG);
+        peerInstance.on('open', () => {
+          const tryConnect = (attempt) => {
+            if (joined) return;
+            hostConn = peerInstance.connect('ipl26-' + code, { reliable: true, serialization: 'json' });
+            hostConn.on('open', () => {
+              joined = true;
+              updateConnBadge('Connected to ' + code, true);
+              sendActionToHost({ type: 'HELLO', name });
+              showToast('Joined room ' + code + '!', 'success');
+              startKeepAlive();
+            });
+            hostConn.on('data', (data) => {
+              if (!data || data.type === 'PING') return;
+              if (data.type === 'STATE_SYNC') {
+                applyRemoteState(data.payload);
+              }
+            });
+            hostConn.on('close', () => {
+              updateConnBadge('Disconnected from Host', true);
+              showToast('Disconnected from Host. Re-enter code to rejoin.', 'warn');
+            });
+            hostConn.on('error', () => {
+              if (!joined && attempt < 2) {
+                setTimeout(() => tryConnect(attempt + 1), 1500);
+              }
+            });
+          };
+          tryConnect(1);
+        });
+        peerInstance.on('error', (err) => {
+          const t = err ? err.type : '';
+          if (t === 'peer-unavailable') {
+            updateConnBadge('Room Not Found', true);
+            showToast('Room "' + code + '" not found! Make sure Host has the room open and status says Online Ready.', 'error');
+          } else if (t === 'network' || t === 'server-error') {
+            updateConnBadge('Network Blocked', true);
+            showToast('Mobile network blocked WebRTC. Try switching Wi-Fi / Mobile Data or use Pass & Play.', 'error');
+          } else {
+            showToast('Connection error (' + (t || 'retry') + ') — check Room Code & keep Host screen awake.', 'error');
+          }
+        });
+      } catch (e) {
+        showToast('WebRTC unavailable in this browser.', 'error');
+      }
+    }
+
+    function readLobbySettingsFromHome() {
+      const sq = document.getElementById('squadSizeSelect').value.split('-');
+      state.settings.humanSlots = parseInt(document.getElementById('humanSlotsSelect').value, 10);
+      state.settings.purse = parseInt(document.getElementById('purseSelect').value, 10);
+      state.settings.minSquad = parseInt(sq[0], 10);
+      state.settings.maxSquad = parseInt(sq[1], 10);
+      state.settings.maxOverseas = state.settings.maxSquad <= 15 ? 5 : 8;
+      state.settings.incrementMode = document.getElementById('incrementModeSelect').value;
+      state.settings.poolMode = document.getElementById('poolSizeSelect').value;
+    }
+
+    // =========================================================================
+    // 5. HOST ACTION HANDLER & AUCTION ENGINE
+    // =========================================================================
+    function handleHostAction(action, peerId) {
+      if (!state.isHost) return;
+      switch (action.type) {
+        case 'HELLO': {
+          state.connectedPeers[peerId] = { name: action.name || 'Player', teamId: null };
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'CLAIM_TEAM': {
+          const team = state.teams[action.teamId];
+          if (!team) return;
+          if (state.networkMode === 'local') {
+            if (team.ownerType === 'human') {
+              team.ownerType = 'none';
+              team.peerId = null;
+              team.ownerName = '';
+            } else {
+              const currentHumans = Object.values(state.teams).filter(t => t.ownerType === 'human').length;
+              if (currentHumans >= state.settings.humanSlots) {
+                showToast('Max ' + state.settings.humanSlots + ' human teams selected (increase Human Players if needed).', 'warn');
+                return;
+              }
+              team.ownerType = 'human';
+              team.peerId = 'local-' + team.id;
+              team.ownerName = 'Player ' + (currentHumans + 1);
+            }
+          } else {
+            if (team.ownerType === 'human' && team.peerId !== peerId) return;
+            const currentHumans = Object.values(state.teams).filter(t => t.ownerType === 'human' && t.peerId !== peerId).length;
+            if (team.ownerType !== 'human' && currentHumans >= state.settings.humanSlots) return;
+
+            Object.values(state.teams).forEach(t => {
+              if (t.ownerType === 'human' && t.peerId === peerId) {
+                t.ownerType = 'none';
+                t.peerId = null;
+                t.ownerName = '';
+              }
+            });
+            if (team.peerId !== peerId) {
+              team.ownerType = 'human';
+              team.peerId = peerId;
+              team.ownerName = action.name || (state.connectedPeers[peerId]?.name || 'Player');
+              if (peerId === state.myPeerId) state.myTeamId = team.id;
+            }
+          }
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'TOGGLE_AI': {
+          const team = state.teams[action.teamId];
+          if (!team || team.ownerType === 'human') return;
+          team.ownerType = team.ownerType === 'ai' ? 'none' : 'ai';
+          team.ownerName = team.ownerType === 'ai' ? 'AI Bot' : '';
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'FILL_AI': {
+          Object.values(state.teams).forEach(t => {
+            if (t.ownerType === 'none') {
+              t.ownerType = 'ai';
+              t.ownerName = 'AI Bot';
+            }
+          });
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'CLEAR_AI': {
+          Object.values(state.teams).forEach(t => {
+            if (t.ownerType === 'ai') {
+              t.ownerType = 'none';
+              t.ownerName = '';
+            }
+          });
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'PLACE_BID': {
+          if (state.mode !== 'auction' || state.paused) return;
+          const teamId = action.teamId;
+          const amount = Number(action.amount);
+          const check = canTeamBid(teamId, amount);
+          if (!check.ok) return;
+          state.currentBid = amount;
+          state.highestBidderId = teamId;
+          state.timeLeft = state.settings.timerSeconds;
+          SoundFX.playBid();
+          addFeed(`${teamId} bids ${fmtCr(amount)} for ${state.pool[state.currentIndex].name}`, 'bid');
+          broadcastState();
+          renderAll();
+          scheduleAiTurn();
+          break;
+        }
+        case 'PASS_PLAYER': {
+          if (state.mode !== 'auction') return;
+          const teamId = action.teamId;
+          if (!state.passedTeams.includes(teamId)) {
+            state.passedTeams.push(teamId);
+            addFeed(`${teamId} passed on ${state.pool[state.currentIndex].name}`, 'muted');
+          }
+          checkIfAllPassed();
+          broadcastState();
+          renderAll();
+          break;
+        }
+        case 'PASS_LIST': {
+          if (state.mode !== 'auction') return;
+          if (state.networkMode === 'local' || peerId === state.myPeerId) {
+            skipRemainingCurrentSet();
+          } else {
+            if (!state.passListVotes.includes(action.teamId)) {
+              state.passListVotes.push(action.teamId);
+            }
+            const humanTeams = Object.values(state.teams).filter(t => t.ownerType === 'human');
+            if (state.passListVotes.length >= humanTeams.length) {
+              skipRemainingCurrentSet();
+            } else {
+              addFeed(`${action.teamId} voted to pass the remaining set (${state.passListVotes.length}/${humanTeams.length})`, 'warn');
+              broadcastState();
+              renderAll();
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    function startAuctionFromLobby() {
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      if (activeTeams.length < 2) {
+        showToast('Select at least 2 active teams (Human or AI Bot) to start!', 'error');
+        return;
+      }
+      state.settings.timerSeconds = parseInt(document.getElementById('timerSelect').value, 10);
+      state.pool = buildPlayerPool(state.settings.poolMode);
+      state.currentIndex = 0;
+      state.unsoldList = [];
+      state.acceleratedDone = false;
+      state.feed = [];
+      state.mode = 'auction';
+
+      if (state.networkMode === 'local') {
+        const firstHuman = activeTeams.find(t => t.ownerType === 'human') || activeTeams[0];
+        state.activeLocalTeamId = firstHuman.id;
+      }
+
+      loadPlayerAtCurrentIndex();
+      addFeed(`Auction started with ${activeTeams.length} franchises & ${state.pool.length} IPL 2026 players!`, 'sold');
+      broadcastState();
+      renderAll();
+      startTimerLoop();
+      scheduleAiTurn();
+    }
+
+    function loadPlayerAtCurrentIndex() {
+      if (state.currentIndex >= state.pool.length) {
+        finishAuction();
+        return;
+      }
+      const p = state.pool[state.currentIndex];
+      state.currentBid = p.basePrice;
+      state.highestBidderId = null;
+      state.passedTeams = [];
+      state.passListVotes = [];
+      state.timeLeft = state.settings.timerSeconds;
+    }
+
+    function resolveCurrentPlayer(forced = false) {
+      clearTimeout(aiTimeout);
+      const p = state.pool[state.currentIndex];
+      if (!p) return;
+
+      if (state.highestBidderId) {
+        const buyer = state.teams[state.highestBidderId];
+        p.status = 'sold';
+        p.soldTo = buyer.id;
+        p.soldPrice = state.currentBid;
+        buyer.purse = Number((buyer.purse - state.currentBid).toFixed(2));
+        buyer.players.push({ ...p });
+        SoundFX.playGavel();
+        addFeed(`SOLD! ${p.name} → ${buyer.id} for ${fmtCr(state.currentBid)}`, 'sold');
+        if (state.currentBid >= 8 && typeof confetti === 'function') {
+          try { confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 } }); } catch (e) {}
+        }
+      } else {
+        p.status = 'unsold';
+        state.unsoldList.push(p);
+        addFeed(`UNSOLD: ${p.name} (${fmtCr(p.basePrice)})`, 'muted');
+      }
+
+      state.currentIndex += 1;
+      loadPlayerAtCurrentIndex();
+      broadcastState();
+      renderAll();
+      if (state.mode === 'auction') {
+        scheduleAiTurn();
+      }
+    }
+
+    function skipRemainingCurrentSet() {
+      clearTimeout(aiTimeout);
+      const currentPlayer = state.pool[state.currentIndex];
+      if (!currentPlayer) return;
+      const setToSkip = currentPlayer.set;
+      let skippedCount = 0;
+
+      while (state.currentIndex < state.pool.length && state.pool[state.currentIndex].set === setToSkip) {
+        const p = state.pool[state.currentIndex];
+        p.status = 'unsold';
+        state.unsoldList.push(p);
+        skippedCount++;
+        state.currentIndex++;
+      }
+
+      addFeed(`Passed remaining ${setToSkip} list (${skippedCount} players skipped).`, 'warn');
+      loadPlayerAtCurrentIndex();
+      broadcastState();
+      renderAll();
+      if (state.mode === 'auction') {
+        scheduleAiTurn();
+      }
+    }
+
+    function checkIfAllPassed() {
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      const eligibleOthers = activeTeams.filter(t => {
+        if (t.id === state.highestBidderId) return false;
+        if (state.passedTeams.includes(t.id)) return false;
+        const nextAmt = getNextBidAmount();
+        return canTeamBid(t.id, nextAmt).ok;
+      });
+      if (eligibleOthers.length === 0) {
+        resolveCurrentPlayer(true);
+      }
+    }
+
+    function finishAuction() {
+      clearInterval(timerInterval);
+      clearTimeout(aiTimeout);
+      state.mode = 'summary';
+      broadcastState();
+      renderAll();
+    }
+
+    function startTimerLoop() {
+      clearInterval(timerInterval);
+      if (state.settings.timerSeconds <= 0) return;
+      timerInterval = setInterval(() => {
+        if (!state.isHost || state.mode !== 'auction' || state.paused) return;
+        state.timeLeft = Math.max(0, state.timeLeft - 1);
+        if (state.timeLeft <= 3 && state.timeLeft > 0) SoundFX.playTick();
+        if (state.timeLeft === 0) {
+          resolveCurrentPlayer(true);
+        } else {
+          broadcastState();
+          renderTimerOnly();
+        }
+      }, 1000);
+    }
+
+    // =========================================================================
+    // 6. SMART AI BOT BIDDING ENGINE
+    // =========================================================================
+    function evaluatePlayerMaxForAI(team, player) {
+      const rating = player.rating;
+      let fairValue = 0.50;
+      if (rating >= 95) fairValue = 16.0;
+      else if (rating >= 92) fairValue = 12.0;
+      else if (rating >= 89) fairValue = 8.5;
+      else if (rating >= 85) fairValue = 5.5;
+      else if (rating >= 81) fairValue = 2.8;
+      else fairValue = 1.0;
+
+      const wkCount = team.players.filter(p => p.role === 'WK').length;
+      const bowlCount = team.players.filter(p => p.role === 'BOWL').length;
+      const arCount = team.players.filter(p => p.role === 'AR').length;
+      const batCount = team.players.filter(p => p.role === 'BAT').length;
+
+      if (player.role === 'WK' && wkCount === 0) fairValue *= 1.25;
+      if (player.role === 'WK' && wkCount >= 2) fairValue *= 0.55;
+      if (player.role === 'BOWL' && bowlCount < 4) fairValue *= 1.15;
+      if (player.role === 'AR' && arCount < 3) fairValue *= 1.15;
+      if (player.role === 'BAT' && batCount < 4) fairValue *= 1.10;
+
+      const slotsLeft = Math.max(1, state.settings.minSquad - team.players.length);
+      const avgBudgetPerSlot = team.purse / slotsLeft;
+      if (avgBudgetPerSlot < 3) fairValue *= 0.6;
+      if (avgBudgetPerSlot > 9) fairValue *= 1.15;
+
+      const hash = (team.id.charCodeAt(0) + player.name.length * 7) % 5;
+      fairValue *= (0.88 + hash * 0.06);
+
+      return Math.min(getMaxAllowedBid(team.id), Number(fairValue.toFixed(2)));
+    }
+
+    function scheduleAiTurn() {
+      clearTimeout(aiTimeout);
+      if (!state.isHost || state.mode !== 'auction' || state.paused) return;
+      const player = state.pool[state.currentIndex];
+      if (!player) return;
+
+      const aiTeams = Object.values(state.teams).filter(t => t.ownerType === 'ai');
+      if (aiTeams.length === 0) return;
+
+      const nextAmt = getNextBidAmount();
+      const interestedAIs = aiTeams.filter(t => {
+        if (!canTeamBid(t.id, nextAmt).ok) return false;
+        const maxWilling = evaluatePlayerMaxForAI(t, player);
+        return nextAmt <= maxWilling;
+      });
+
+      if (interestedAIs.length === 0) {
+        aiTeams.forEach(t => {
+          if (t.id !== state.highestBidderId && !state.passedTeams.includes(t.id)) {
+            state.passedTeams.push(t.id);
+          }
+        });
+        checkIfAllPassed();
+        broadcastState();
+        renderAll();
+        return;
+      }
+
+      const delay = 1100 + Math.floor(Math.random() * 1100);
+      aiTimeout = setTimeout(() => {
+        if (!state.isHost || state.mode !== 'auction' || state.paused) return;
+        const chosen = interestedAIs[Math.floor(Math.random() * interestedAIs.length)];
+        const bidNow = getNextBidAmount();
+        if (canTeamBid(chosen.id, bidNow).ok) {
+          handleHostAction({ type: 'PLACE_BID', teamId: chosen.id, amount: bidNow }, 'ai');
+        }
+      }, delay);
+    }
+
+    // =========================================================================
+    // 7. RENDERING
+    // =========================================================================
+    function updateConnBadge(text, visible) {
+      const badge = document.getElementById('connStatusBadge');
+      const label = document.getElementById('connStatusText');
+      if (visible) {
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+        label.textContent = text;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('homeView').classList.toggle('hidden', state.mode !== 'home');
+      document.getElementById('lobbyView').classList.toggle('hidden', state.mode !== 'lobby');
+      document.getElementById('auctionView').classList.toggle('hidden', state.mode !== 'auction');
+      document.getElementById('summaryView').classList.toggle('hidden', state.mode !== 'summary');
+
+      const roomBadge = document.getElementById('headerRoomBadge');
+      if (state.mode !== 'home' && state.roomCode) {
+        roomBadge.classList.remove('hidden');
+        roomBadge.classList.add('flex');
+        document.getElementById('headerRoomCode').textContent = state.roomCode;
+      } else {
+        roomBadge.classList.add('hidden');
+      }
+
+      if (state.mode === 'lobby') renderLobby();
+      if (state.mode === 'auction') renderAuction();
+      if (state.mode === 'summary') renderSummary();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function renderLobby() {
+      const incLabel = state.settings.incrementMode === 'official'
+        ? 'Official IPL Increments'
+        : 'Fast Increments (0.5Cr / 1Cr)';
+      document.getElementById('lobbySummaryText').textContent =
+        `Up to ${state.settings.humanSlots} Humans • Purse: ₹${state.settings.purse} Cr • Squad: ${state.settings.minSquad}–${state.settings.maxSquad} Players • ${incLabel}`;
+
+      document.getElementById('lobbyModeTag').textContent =
+        state.networkMode === 'local' ? 'Pass & Play (Local)' : `Online Room: ${state.roomCode}`;
+
+      document.getElementById('hostLobbyActions').classList.toggle('hidden', !state.isHost);
+
+      const peersEl = document.getElementById('connectedPlayersList');
+      peersEl.innerHTML = Object.values(state.connectedPeers).map(p =>
+        `<span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">${p.name}</span>`
+      ).join('');
+
+      const activeCount = Object.values(state.teams).filter(t => t.ownerType !== 'none').length;
+      document.getElementById('activeTeamsCount').textContent = activeCount;
+
+      const grid = document.getElementById('lobbyTeamsGrid');
+      grid.innerHTML = FRANCHISES.map(f => {
+        const t = state.teams[f.id];
+        const isMine = (state.networkMode === 'online' && t.ownerType === 'human' && t.peerId === state.myPeerId);
+        const isHuman = t.ownerType === 'human';
+        const isAI = t.ownerType === 'ai';
+
+        let statusBadge = `<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Inactive</span>`;
+        if (isHuman) statusBadge = `<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">${t.ownerName}${isMine ? ' (You)' : ''}</span>`;
+        if (isAI) statusBadge = `<span class="text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold">AI Bot</span>`;
+
+        return `
+          <div class="glass rounded-xl p-3.5 flex flex-col justify-between gap-3 ${isMine ? 'ring-2 ring-amber-400' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded text-xs font-black ${f.badge}">${f.id}</span>
+                <div class="text-xs font-bold text-white mt-1.5 leading-snug">${f.name}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="space-y-1.5 pt-1">
+              <button type="button" data-claim-team="${f.id}"
+                class="w-full py-1.5 px-2.5 rounded-lg text-xs font-bold transition ${
+                  isMine
+                    ? 'bg-amber-500 text-slate-950'
+                    : (isHuman && state.networkMode === 'online'
+                        ? 'bg-slate-800/60 text-slate-500 cursor-not-allowed'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700')
+                }">
+                ${isMine ? 'Selected (Click to Leave)' : (isHuman && state.networkMode === 'local' ? 'Human Active (Toggle)' : (isHuman ? 'Taken' : 'Pick Team'))}
+              </button>
+              ${state.isHost && !isHuman ? `
+                <button type="button" data-toggle-ai="${f.id}"
+                  class="w-full py-1.5 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                    isAI
+                      ? 'bg-indigo-500/25 border border-indigo-400/50 text-indigo-200'
+                      : 'bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-400'
+                  }">
+                  <span>AI Bot: ${isAI ? 'ON' : 'OFF'}</span>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTimerOnly() {
+      const valEl = document.getElementById('timerValue');
+      const barEl = document.getElementById('timerBar');
+      if (state.settings.timerSeconds <= 0) {
+        valEl.textContent = 'MANUAL';
+        barEl.style.width = '100%';
+        return;
+      }
+      valEl.textContent = state.timeLeft + 's';
+      valEl.className = `text-xl font-black font-mono ${state.timeLeft <= 3 ? 'text-rose-400' : 'text-amber-300'}`;
+      const pct = Math.max(0, Math.min(100, (state.timeLeft / state.settings.timerSeconds) * 100));
+      barEl.style.width = pct + '%';
+    }
+
+    function renderAuction() {
+      const p = state.pool[state.currentIndex];
+      if (!p) return;
+
+      document.getElementById('setCategoryBadge').textContent = p.set;
+      document.getElementById('playerProgressText').textContent = `Player ${state.currentIndex + 1} of ${state.pool.length}`;
+      const remainingInSet = state.pool.slice(state.currentIndex).filter(x => x.set === p.set).length;
+      document.getElementById('setProgressText').textContent = `(${remainingInSet} left in ${p.set})`;
+
+      document.getElementById('playerRoleBadge').textContent = p.role;
+      const natEl = document.getElementById('playerNatBadge');
+      natEl.textContent = p.overseas ? '✈ Overseas' : '🇮🇳 Indian';
+      natEl.className = `px-2.5 py-0.5 rounded-md text-xs font-bold ${
+        p.overseas ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+      }`;
+      document.getElementById('playerOriginTeamBadge').textContent = `IPL 2026: ${p.originTeam}`;
+      document.getElementById('playerNameEl').textContent = p.name;
+      document.getElementById('playerMetaEl').textContent = `Rating: ${p.rating}/99 • Set: ${p.set}`;
+
+      document.getElementById('basePriceEl').textContent = fmtCr(p.basePrice);
+      document.getElementById('currentBidEl').textContent = fmtCr(state.currentBid);
+
+      const hbEl = document.getElementById('highestBidderEl');
+      if (state.highestBidderId) {
+        const hb = state.teams[state.highestBidderId];
+        hbEl.innerHTML = `<span class="px-2 py-0.5 rounded text-xs font-black ${hb.badge}">${hb.id}</span> <span class="text-sm text-slate-200">${hb.ownerName}</span>`;
+      } else {
+        hbEl.textContent = 'No Bids Yet';
+      }
+
+      renderTimerOnly();
+      document.getElementById('auctionStatusPill').textContent = state.paused ? 'PAUSED' : 'LIVE BIDDING';
+
+      const passedEl = document.getElementById('passedTeamsList');
+      passedEl.innerHTML = state.passedTeams.length
+        ? state.passedTeams.map(id => `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold">${id}</span>`).join('')
+        : '<span class="text-slate-500">None</span>';
+
+      const actingTeamId = state.networkMode === 'local' ? state.activeLocalTeamId : state.myTeamId;
+      const localBar = document.getElementById('localBidderBar');
+      if (state.networkMode === 'local') {
+        localBar.classList.remove('hidden');
+        localBar.classList.add('flex');
+        const humanTeams = Object.values(state.teams).filter(t => t.ownerType === 'human');
+        document.getElementById('localTeamButtons').innerHTML = humanTeams.map(t => `
+          <button type="button" data-local-team="${t.id}"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+              state.activeLocalTeamId === t.id ? t.badge + ' ring-2 ring-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }">
+            ${t.id} (${fmtCr(t.purse)})
+          </button>
+        `).join('');
+      } else {
+        localBar.classList.add('hidden');
+      }
+
+      const nextBid = getNextBidAmount();
+      const jumpBid = Number(((state.highestBidderId ? state.currentBid : p.basePrice) + 1.00).toFixed(2));
+      const bidCheck = actingTeamId ? canTeamBid(actingTeamId, nextBid) : { ok: false };
+      const jumpCheck = actingTeamId ? canTeamBid(actingTeamId, jumpBid) : { ok: false };
+
+      const bidBtn = document.getElementById('bidBtn');
+      const jumpBtn = document.getElementById('jumpBidBtn');
+      const passBtn = document.getElementById('passPlayerBtn');
+
+      bidBtn.disabled = !bidCheck.ok || state.paused;
+      document.getElementById('bidBtnLabel').textContent = actingTeamId
+        ? `Bid ${fmtCr(nextBid)} (${actingTeamId})`
+        : 'Spectator Mode';
+
+      jumpBtn.disabled = !jumpCheck.ok || state.paused;
+      document.getElementById('jumpBidLabel').textContent = `Jump ${fmtCr(jumpBid)}`;
+
+      passBtn.disabled = !actingTeamId || state.passedTeams.includes(actingTeamId) || state.highestBidderId === actingTeamId || state.paused;
+
+      const hostCtrl = document.getElementById('hostAuctionControls');
+      hostCtrl.classList.toggle('hidden', !state.isHost);
+      hostCtrl.classList.add('flex');
+      document.getElementById('pauseBtnLabel').textContent = state.paused ? 'Resume' : 'Pause';
+      document.getElementById('incrementHintText').textContent =
+        state.settings.incrementMode === 'official'
+          ? 'Official Slabs: <1Cr +5L • 1-2Cr +10L • 2-5Cr +20L • >5Cr +25L'
+          : 'Fast Slabs: <5Cr +0.5Cr • ≥5Cr +1Cr';
+
+      document.getElementById('passListBtnLabel').textContent = `Pass Remaining ${p.set}`;
+
+      const feedEl = document.getElementById('auctionFeed');
+      feedEl.innerHTML = state.feed.map(item => {
+        const cls = item.tone === 'sold' ? 'text-emerald-300 font-semibold'
+          : item.tone === 'bid' ? 'text-amber-200'
+          : item.tone === 'warn' ? 'text-rose-300 font-semibold'
+          : 'text-slate-400';
+        return `<div class="${cls}"><span class="text-slate-500 font-mono mr-1.5">[${item.ts}]</span>${item.msg}</div>`;
+      }).join('');
+
+      document.getElementById('squadTargetBadge').textContent = `${state.settings.minSquad}–${state.settings.maxSquad} players`;
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      document.getElementById('teamsSidebar').innerHTML = activeTeams.map(t => {
+        const os = t.players.filter(pl => pl.overseas).length;
+        const isHigh = state.highestBidderId === t.id;
+        return `
+          <div class="p-3 rounded-xl bg-slate-900/80 border ${isHigh ? 'border-amber-400 ring-1 ring-amber-400/50' : 'border-slate-800'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-black ${t.badge}">${t.id}</span>
+                <span class="text-xs font-semibold text-slate-200">${t.ownerName}</span>
+              </div>
+              <span class="text-xs font-extrabold text-amber-300">${fmtCr(t.purse)}</span>
+            </div>
+            <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+              <span>Squad: <strong class="text-slate-200">${t.players.length}/${state.settings.maxSquad}</strong></span>
+              <span>Overseas: <strong class="text-slate-200">${os}/${state.settings.maxOverseas}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSummary() {
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      const totalSold = activeTeams.reduce((acc, t) => acc + t.players.length, 0);
+      document.getElementById('summarySubtitle').textContent =
+        `${totalSold} players sold across ${activeTeams.length} franchises • ${state.unsoldList.length} players unsold`;
+
+      const accelBtn = document.getElementById('acceleratedRoundBtn');
+      accelBtn.classList.toggle('hidden', !(state.isHost && state.unsoldList.length > 0 && !state.acceleratedDone));
+
+      document.getElementById('summarySquadsGrid').innerHTML = activeTeams.map(t => `
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-black ${t.badge}">${t.id}</span>
+              <div>
+                <div class="text-sm font-bold text-white">${t.name}</div>
+                <div class="text-[11px] text-slate-400">${t.ownerName} • ${t.players.length} Players</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-extrabold text-amber-300">${fmtCr(t.purse)} left</div>
+            </div>
+          </div>
+          <div class="space-y-1 max-h-60 overflow-y-auto scrollbar-thin text-xs">
+            ${t.players.length ? t.players.map(pl => `
+              <div class="flex items-center justify-between py-1 px-2 rounded bg-slate-900/70">
+                <span class="text-slate-200 font-medium">${pl.name} <span class="text-[10px] text-slate-400">(${pl.role}${pl.overseas ? ' ✈' : ''})</span></span>
+                <span class="font-bold text-emerald-300">${fmtCr(pl.soldPrice)}</span>
+              </div>
+            `).join('') : '<div class="text-slate-500 italic">No players bought</div>'}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 8. MODALS & EVENT LISTENERS
+    // =========================================================================
+    function openModal(title, html) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    document.getElementById('createRoomBtn').addEventListener('click', startHostingOnline);
+    document.getElementById('createLocalBtn').addEventListener('click', startHostingLocal);
+    document.getElementById('joinRoomBtn').addEventListener('click', joinOnlineRoom);
+
+    function copyTextSafe(txt, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(label, 'success')).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(label, 'success'); } catch (e) {}
+        ta.remove();
+      }
+    }
+
+    document.getElementById('copyRoomBtn').addEventListener('click', () => {
+      if (state.roomCode) copyTextSafe(state.roomCode, 'Copied Room Code: ' + state.roomCode);
+    });
+
+    document.getElementById('shareLinkBtn').addEventListener('click', () => {
+      if (!state.roomCode) return;
+      const base = window.location.href.split('?')[0];
+      const url = base + '?room=' + encodeURIComponent(state.roomCode);
+      copyTextSafe(url, 'Invite link copied! Send it to your brother.');
+    });
+
+    // Auto-fill Room Code if opened via ?room=CODE
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam) {
+        document.getElementById('joinCodeInput').value = roomParam.toUpperCase();
+      }
+    } catch (e) {}
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      SoundFX.muted = !SoundFX.muted;
+      document.getElementById('soundToggleLabel').textContent = SoundFX.muted ? 'Muted' : 'Sound On';
+    });
+
+    document.getElementById('rulesModalBtn').addEventListener('click', () => {
+      openModal('IPL 2026 Auction Rules & Increments', `
+        <div class="space-y-3 text-slate-300 text-xs sm:text-sm leading-relaxed">
+          <p><strong class="text-white">Official IPL Bid Increments:</strong></p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>Up to ₹1.00 Cr: <strong>+₹5 Lakh (₹0.05 Cr)</strong></li>
+            <li>₹1.00 Cr to ₹2.00 Cr: <strong>+₹10 Lakh (₹0.10 Cr)</strong></li>
+            <li>₹2.00 Cr to ₹5.00 Cr: <strong>+₹20 Lakh (₹0.20 Cr)</strong></li>
+            <li>Above ₹5.00 Cr: <strong>+₹25 Lakh (₹0.25 Cr)</strong></li>
+          </ul>
+          <p><strong class="text-white">Pass Player vs. Pass Remaining List:</strong></p>
+          <p>Use <strong>Pass Player</strong> to skip the current cricketer. Use <strong>Pass Remaining List</strong> if you and your brother have filled your quota for the current category (e.g., Bowlers) and want to jump straight to the next set!</p>
+          <p><strong class="text-white">Purse Reserve Protection:</strong></p>
+          <p>The app automatically reserves ₹0.30 Cr per remaining slot needed to reach your minimum squad size (11 players) so no team gets stuck unable to complete its XI.</p>
+        </div>
+      `);
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    });
+
+    document.getElementById('lobbyTeamsGrid').addEventListener('click', (e) => {
+      const claimBtn = e.target.closest('[data-claim-team]');
+      if (claimBtn) {
+        sendActionToHost({ type: 'CLAIM_TEAM', teamId: claimBtn.dataset.claimTeam, name: state.myName });
+        return;
+      }
+      const aiBtn = e.target.closest('[data-toggle-ai]');
+      if (aiBtn) {
+        sendActionToHost({ type: 'TOGGLE_AI', teamId: aiBtn.dataset.toggleAi });
+      }
+    });
+
+    document.getElementById('fillAiBtn').addEventListener('click', () => sendActionToHost({ type: 'FILL_AI' }));
+    document.getElementById('clearAiBtn').addEventListener('click', () => sendActionToHost({ type: 'CLEAR_AI' }));
+    document.getElementById('startAuctionBtn').addEventListener('click', startAuctionFromLobby);
+    document.getElementById('leaveLobbyBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      clearTimeout(aiTimeout);
+      state.mode = 'home';
+      renderAll();
+    });
+
+    document.getElementById('localTeamButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-local-team]');
+      if (btn) {
+        state.activeLocalTeamId = btn.dataset.localTeam;
+        renderAuction();
+      }
+    });
+
+    document.getElementById('bidBtn').addEventListener('click', () => {
+      const teamId = state.networkMode === 'local' ? state.activeLocalTeamId : state.myTeamId;
+      if (!teamId) return;
+      sendActionToHost({ type: 'PLACE_BID', teamId, amount: getNextBidAmount() });
+    });
+
+    document.getElementById('jumpBidBtn').addEventListener('click', () => {
+      const teamId = state.networkMode === 'local' ? state.activeLocalTeamId : state.myTeamId;
+      const p = state.pool[state.currentIndex];
+      if (!teamId || !p) return;
+      const jumpAmt = Number(((state.highestBidderId ? state.currentBid : p.basePrice) + 1.00).toFixed(2));
+      sendActionToHost({ type: 'PLACE_BID', teamId, amount: jumpAmt });
+    });
+
+    document.getElementById('passPlayerBtn').addEventListener('click', () => {
+      const teamId = state.networkMode === 'local' ? state.activeLocalTeamId : state.myTeamId;
+      if (!teamId) return;
+      sendActionToHost({ type: 'PASS_PLAYER', teamId });
+    });
+
+    document.getElementById('passListBtn').addEventListener('click', () => {
+      const teamId = state.networkMode === 'local' ? state.activeLocalTeamId : state.myTeamId;
+      sendActionToHost({ type: 'PASS_LIST', teamId: teamId || 'HOST' });
+    });
+
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      if (!state.isHost) return;
+      state.paused = !state.paused;
+      if (!state.paused) scheduleAiTurn();
+      broadcastState();
+      renderAuction();
+    });
+
+    document.getElementById('hammerNowBtn').addEventListener('click', () => {
+      if (!state.isHost) return;
+      resolveCurrentPlayer(true);
+    });
+
+    document.getElementById('viewPoolBtn').addEventListener('click', () => {
+      const upcoming = state.pool.slice(state.currentIndex, state.currentIndex + 50);
+      openModal(`Upcoming Players (${state.pool.length - state.currentIndex} remaining)`, `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${upcoming.map((p, i) => `
+            <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-xs">
+              <div>
+                <div class="font-bold text-white">${i === 0 ? '▶ ' : ''}${p.name}</div>
+                <div class="text-slate-400">${p.set} • ${p.role} • ${p.originTeam} ${p.overseas ? '✈' : ''}</div>
+              </div>
+              <span class="font-bold text-amber-300">${fmtCr(p.basePrice)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `);
+    });
+
+    document.getElementById('viewSquadsBtn').addEventListener('click', () => {
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      openModal('Active Franchise Squads', `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${activeTeams.map(t => `
+            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="px-2 py-0.5 rounded text-xs font-black ${t.badge}">${t.id} (${t.players.length}/${state.settings.maxSquad})</span>
+                <span class="text-xs font-bold text-amber-300">${fmtCr(t.purse)}</span>
+              </div>
+              <div class="space-y-1 text-xs">
+                ${t.players.length ? t.players.map(pl => `
+                  <div class="flex justify-between text-slate-300">
+                    <span>${pl.name} (${pl.role})</span>
+                    <span class="text-emerald-300 font-semibold">${fmtCr(pl.soldPrice)}</span>
+                  </div>
+                `).join('') : '<div class="text-slate-500 italic">No players yet</div>'}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `);
+    });
+
+    document.getElementById('acceleratedRoundBtn').addEventListener('click', () => {
+      if (!state.isHost || state.unsoldList.length === 0) return;
+      state.pool = state.unsoldList.map(p => ({ ...p, status: 'pending', set: 'Accelerated Unsold' }));
+      state.unsoldList = [];
+      state.currentIndex = 0;
+      state.acceleratedDone = true;
+      state.mode = 'auction';
+      loadPlayerAtCurrentIndex();
+      addFeed('Accelerated Unsold Round started!', 'sold');
+      broadcastState();
+      renderAll();
+      startTimerLoop();
+      scheduleAiTurn();
+    });
+
+    document.getElementById('exportSummaryBtn').addEventListener('click', () => {
+      const activeTeams = Object.values(state.teams).filter(t => t.ownerType !== 'none');
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(activeTeams, null, 2));
+      const a = document.createElement('a');
+      a.href = dataStr;
+      a.download = 'ipl_2026_auction_squads.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    document.getElementById('newAuctionBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      clearTimeout(aiTimeout);
+      state.mode = 'home';
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
